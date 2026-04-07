@@ -1,0 +1,1109 @@
+@baseUrl = http://localhost:3000/v1
+@token = your_jwt_token_here
+
+# ════════════════════════════════════════════════════════════════
+#  BM2MALL API TEST FILE
+#  Base URL : http://localhost:3000/v1
+#
+#  SETUP STEPS:
+#  Step 1 → Run "1.2 Send OTP"    (use your registered mobile)
+#  Step 2 → Run "1.3 Verify OTP"  (OTP = 111111 in dev mode)
+#  Step 3 → Copy data.token from response → paste into @token above
+#  Step 4 → Now all protected routes will work
+#
+#  CART RULE (IMPORTANT!):
+#  When adding to cart, productId ≠ product list `id`
+#  From GET /products/15 response:
+#    data.id        = 15    ← use this in product URLs
+#    data.productId = 5014  ← use THIS in cart requests
+# ════════════════════════════════════════════════════════════════
+
+
+### ════════════════════════════════════════════
+### 1. AUTHENTICATION
+### ════════════════════════════════════════════
+
+
+### 1.1 Register
+# ✏️  EDIT: Change fullName, mobile, email to your values
+# ─────────────────────────────────────────────
+POST {{baseUrl}}/auth/signup
+Content-Type: application/json
+
+{
+  "fullName": "Test User",
+  "mobile": "9876543210",
+  "email": "test@example.com"
+}
+
+# ✅ EXPECTED RESPONSE (201 Created):
+# {
+#   "success": true,
+#   "msg": "signup successful",
+#   "data": null
+# }
+#
+# ❌ ERROR (400) — mobile already registered:
+# { "success": false, "msg": "mobile number already registered." }
+
+###
+
+### 1.2 Send OTP
+# ✏️  EDIT: Change mobile to your registered number
+# ─────────────────────────────────────────────
+POST {{baseUrl}}/auth/send-otp
+Content-Type: application/json
+
+{
+  "mobile": "9876543210"
+}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "msg": "otp sent successfully",
+#   "data": null
+# }
+#
+# ❌ ERROR (404) — number not registered:
+# { "success": false, "msg": "mobile number not registered. please signup first." }
+#
+# ❌ ERROR (429) — OTP requested too soon:
+# { "success": false, "msg": "please wait 60 seconds before requesting a new otp." }
+
+### 1.2.1 Resend OTP
+# ✏️  EDIT: Change mobile to your registered number
+# ⚠️  Use when OTP expired or not received
+# ─────────────────────────────────────────────
+
+POST {{baseUrl}}/auth/resend-otp
+Content-Type: application/json
+
+{
+  "mobile": "9876543210"
+}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "msg": "otp resent successfully",
+#   "data": null
+# }
+
+# ❌ ERROR (404) — mobile not registered:
+# {
+#   "success": false,
+#   "msg": "mobile number not registered"
+# }
+
+# ❌ ERROR (429) — resend too fast:
+# {
+#   "success": false,
+#   "msg": "please wait 60 seconds before requesting a new otp"
+# }
+
+###
+
+### 1.3 Verify OTP  ← After running, copy data.token into @token above
+# ✏️  EDIT: Change mobile to your number (OTP stays 111111 in dev)
+# ─────────────────────────────────────────────
+POST {{baseUrl}}/auth/verify-otp
+Content-Type: application/json
+
+{
+  "mobile": "9876543210",
+  "otp": "111111"
+}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "msg": "otp verified successfully",
+#   "data": {
+#     "user": {
+#       "id": 15,
+#       "mobile": "9876543210",
+#       "name": "Test User"
+#     }
+#   }
+# }
+#
+# ❌ ERROR (400) — wrong otp:
+# { "success": false, "msg": "invalid otp" }
+#
+# ❌ ERROR (400) — otp expired:
+# { "success": false, "msg": "otp has expired" }
+
+###
+
+### 1.4 Logout
+# ✏️  ENSURE: @token is set from Verify OTP response
+# ─────────────────────────────────────────────
+POST {{baseUrl}}/auth/logout
+Authorization: Bearer {{token}}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "msg": "logged out successfully",
+#   "data": null
+# }
+#
+# ❌ ERROR (401) — invalid/missing token:
+# { "success": false, "code": "ERR_AUTH", "msg": "unauthorized" }
+
+###
+
+# 1.5 Refresh Token
+# ✏️ ENSURE: @token is set from Verify OTP response
+# ⚠️ Optional: You can also send refreshToken in body, otherwise cookie will be used
+### ════════════════════════════════════════════
+
+POST {{baseUrl}}/auth/refresh-token
+Content-Type: application/json
+ 
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+# "success": true,
+# "msg": "token refreshed successfully",
+# "data": {
+# "user": {
+# "id": 15,
+# "mobile": "9876543210",
+# "name": "Test User"
+# }
+# }
+# }
+//❌ ERROR (401) — missing/invalid/expired refresh token:
+// { "success": false, "msg": "Invalid or expired refresh token" }  only add this endpoint
+
+
+### ════════════════════════════════════════════
+### 2. PROFILE
+### ════════════════════════════════════════════
+
+
+### 2.1 Get My Profile
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/profile/me
+Authorization: Bearer {{token}}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "data": {
+#     "id": 15,
+#     "fullName": "Test User",
+#     "mobile": "9876543210",
+#     "email": "test@example.com",
+#     "profileImage": null
+#   }
+# }
+
+
+
+### 2.2 Update Profile
+# ✏️  EDIT: Change fullName and email values as needed
+# ✏️  ENSURE: @token is set
+# Note: profileImage file upload only works via Postman/Thunder Client
+# ─────────────────────────────────────────────
+PATCH {{baseUrl}}/profile/me
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----FormBoundary7MA4YWx
+
+------FormBoundary7MA4YWx
+Content-Disposition: form-data; name="fullName"
+
+John Updated
+------FormBoundary7MA4YWx
+Content-Disposition: form-data; name="email"
+
+john.updated@example.com
+------FormBoundary7MA4YWx--
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "data": {
+#     "id": 15,
+#     "fullName": "John Updated",
+#     "email": "john.updated@example.com",
+#     ...
+#   }
+# }
+
+### 2.3 Upload Profile Photo
+# ✏️  ENSURE: @token is set
+# Note: File upload only works via Postman/Thunder Client / VS Code Rest Client
+# ─────────────────────────────────────────────
+POST {{baseUrl}}/profile/upload-photo
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----FormBoundaryPhoto
+
+------FormBoundaryPhoto
+Content-Disposition: form-data; name="profileImage"; filename="avatar.jpg"
+Content-Type: image/jpeg
+
+< ./avatar.jpg
+------FormBoundaryPhoto--
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "msg": "Profile photo uploaded successfully",
+#   "data": { "url": "https://res.cloudinary.com/..." }
+# }
+
+
+### 2.4 Get My Addresses
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/user-addresses/me
+Authorization: Bearer {{token}}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "message": "addresses fetched successfully",
+#   "data": [...],
+#   "nextCursor": null
+# }
+
+
+### 2.5 Add Address
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+POST {{baseUrl}}/user-addresses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "address": "123 Maratahali, Suite 500",
+  "townCity": "Bangalore",
+  "state": "Karnataka",
+  "pincode": "560001",
+  "receiversName": "Test Receiver",
+  "receiversNumber": "9876543210",
+  "saveAs": "Home",
+  "isDefault": true
+}
+
+# ✅ EXPECTED RESPONSE (201 Created):
+# {
+#   "success": true,
+#   "message": "address created successfully",
+#   "data": { "id": 1, ... }
+# }
+
+
+### 2.6 Update Address
+# ✏️  EDIT: Change :id to the address ID from the previous response
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+PATCH {{baseUrl}}/user-addresses/32
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "address": "143 Updated Lane SL",
+  "townCity": "Kochi",
+  "state": "Tamilnadu",
+  "pincode": "560002",
+  "receiversName": "Updated Receiver",
+  "receiversNumber": "9876543210",
+  "saveAs": "Work",
+  "isDefault": false
+}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "message": "address updated successfully",
+#   "data": { ... }
+# }
+
+
+### 2.6.1 DELETE Address
+# ✏️  EDIT: Change :id to the address ID from the previous response
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+DELETE {{baseUrl}}/user-addresses/32
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "address": "456 Updated Lane",
+  "townCity": "Bangalore",
+  "state": "Karnataka",
+  "pincode": "560001",
+  "receiversName": "Updated Receiver",
+  "receiversNumber": "9876543210",
+  "saveAs": "Work",
+  "isDefault": false
+}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "message": "address deleted successfully",
+#   "data": null
+# }
+
+
+###
+
+
+
+### ════════════════════════════════════════════
+### 3. CATEGORIES
+### ════════════════════════════════════════════
+
+
+### 3.1 Get All Categories
+# No auth required. No body needed.
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/categories
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "count": 5,
+#   "data": [
+#     { "id": 1, "catName": "Electronics", "slugs": "electronics" },
+#     { "id": 2, "catName": "Fashion",     "slugs": "fashion" },
+#     ...
+#   ],
+#   "nextCursor": null
+# }
+
+###
+
+### 3.2 Categories with Product
+# ✏️  EDIT: Change categoryId to an `id` from 3.1 response
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/products?categoryId=7
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "count": 3,
+#   "data": [
+#     {
+#       "id": 15,
+#       "productId": 5014,
+#       "productName": "Tasty Bronze Chicken",
+#       "price": 969.88,
+#       "mrp": 1212.35,
+#       "inStock": true
+#     },
+#     ...
+#   ],
+#   "nextCursor": null
+# }
+
+
+### ════════════════════════════════════════════
+### 4. PRODUCT
+### ════════════════════════════════════════════
+
+
+### 4.1 Product List (All)
+# No auth required. No body needed.
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/products
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "count": 15,
+#   "data": [
+#     {
+#       "id": 15,
+#       "productId": 5014,
+#       "productName": "Tasty Bronze Chicken",
+#       "price": 969.88,
+#       "mrp": 1212.35,
+#       "inStock": true,
+#       "images": [...]
+#     },
+#     ...
+#   ],
+#   "nextCursor": null
+# }
+
+###
+
+### 4.2 Product Search by Name
+# ✏️  EDIT: Change q= to search term you want
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/products?q=chicken
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "count": 2,
+#   "data": [ { "id": 15, "productName": "Tasty Bronze Chicken", ... } ],
+#   "nextCursor": null
+# }
+
+###
+
+### 4.3 Product Filter by Price
+# ✏️  EDIT: Change minPrice/maxPrice as needed
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/products?minPrice=100&maxPrice=2000
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# { "success": true, "count": 15, "data": [...], "nextCursor": null }
+
+###
+
+### 4.4 Product Detail
+# ✏️  EDIT: Replace 15 with any product `id` from product list (data[].id)
+# 📌 NOTE the data.productId (e.g. 5014) in response — you need it for Cart!
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/products/15
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "data": {
+#     "id": 15,
+#     "productId": 5014,          ← USE THIS in Cart requests
+#     "productName": "Tasty Bronze Chicken",
+#     "price": 969.88,
+#     "mrp": 1212.35,
+#     "inStock": true,
+#     "totalStock": 100,
+#     "images": [
+#       { "id": 15, "proimgs": "https://images.unsplash.com/..." }
+#     ],
+#     "variants": [
+#       { "id": 15, "price": 969.88, "mrp": 1212.35, "curQty": 100, "inStock": true }
+#     ]
+#   },
+#   "relatedProducts": [...]
+# }
+#
+# ❌ ERROR (400) — invalid/non-numeric ID:
+# { "success": false, "message": "Invalid product ID" }
+
+###
+
+### 4.5 Product Ratings
+# ✏️  EDIT: Replace 15 with the product `id` (data.id from product list)
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/product-ratings/product/10014
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "count": 2,
+#   "data": [
+#     {
+#       "id": 1,
+#       "productId": 15,
+#       "givenRatings": 5,
+#       "message": "Great product!",
+#       "customerName": "Jenny Wilson",
+#       "customerAvatar": "https://res.cloudinary.com/deiz1hfev/image/upload/v12345/profile.jpg",
+#       "reviewDate": "2025-09-13T10:01:00.000Z",
+#       "reviewImages": [
+#         {
+#           "url": "https://res.cloudinary.com/deiz1hfev/image/upload/v12345/review-photo.jpg",
+#           "cloudinaryPublicId": "bm2mall/reviews/review-photo"
+#         }
+#       ]
+#     }
+#   ],
+#   "nextCursor": null
+# }
+
+###
+### 4.5.1 Create a Product Rating
+# âœ ï¸   POST with `productId`, `givenRatings`, optional `message`, and `reviewImages`
+POST {{baseUrl}}/product-ratings
+Headers:
+Content-Type: application/json
+
+ {
+  "productId": 10014,
+  "givenRatings": 5,
+  "message": "Fabric and fit were spot-on!",
+  "createdBy": 15,
+  "reviewImages": [
+    "https://res.cloudinary.com/deiz1hfev/image/upload/v12345/old-photo.jpg"
+  ]
+}
+
+# âœ… EXPECTED RESPONSE (201 Created):
+# {
+#   "success": true,
+#   "data": {
+#     "id": 42,
+#     "productId": 15,
+#     "givenRatings": 5,
+#     "message": "Fabric and fit were spot-on!",
+#     "customerName": "Jenny Wilson",
+#     "customerAvatar": "https://res.cloudinary.com/deiz1hfev/image/upload/v12345/profile.jpg",
+#     "reviewDate": "2025-09-13T10:15:00.000Z",
+#     "reviewImages": [
+#       {
+#         "url": "https://res.cloudinary.com/deiz1hfev/image/upload/v12345/review-photo.jpg",
+#         "cloudinaryPublicId": "bm2mall/reviews/review-photo"
+#       }
+#     ]
+#   }
+# }
+
+###
+### 4.6 Product Rating Stats
+# ✏️  EDIT: Replace 15 with the product `id`
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/product-ratings/product/10014/stats
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "data": {
+#     "average": 4.5,
+#     "total": 10
+#   }
+# }
+
+
+### ════════════════════════════════════════════
+### 5. CART
+### ════════════════════════════════════════════
+# ⚠️  IMPORTANT — productId in Cart:
+#     From Product Detail → data.productId = 5014 (NOT data.id = 15)
+#     Use 5014 (or your real value) in ALL cart route bodies and URLs
+
+
+### 5.1 Get Cart
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/cart
+Authorization: Bearer {{token}}
+
+# ✅ EXPECTED RESPONSE (200 OK) — cart has items:
+# {
+#   "success": true,
+#   "count": 1,
+#   "data": {
+#     "items": [
+#       {
+#         "cartId": 1,
+#         "productId": 5014,
+#         "productName": "Tasty Bronze Chicken",
+#         "productImage": null,
+#         "quantity": 1,
+#         "price": 969.88,
+#         "itemTotal": 969.88
+#       }
+#     ],
+#     "grandTotal": 969.88
+#   }
+# }
+#
+# ✅ EXPECTED RESPONSE — cart is empty:
+# { "success": true, "count": 0, "data": { "items": [], "grandTotal": 0 } }
+
+###
+
+### 5.2 Add to Cart
+# ✏️  EDIT: productId = data.productId from Product Detail (e.g. 5014)
+# ✏️  EDIT: quantity = number of items to add
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+POST {{baseUrl}}/cart
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "productId": 10014,
+  "quantity": 1
+}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "message": "Item added to cart successfully",
+#   "data": {
+#     "cartId": 1,
+#     "ItemId": 5014,
+#     "comId": 15,
+#     "quantity": 1,
+#     "isDeleted": false
+#   }
+# }
+#
+# ❌ ERROR (400) — missing productId or quantity:
+# { "success": false, "message": "productId and quantity are required" }
+
+###
+
+### 5.3 Update Cart (Change Quantity)
+# ✏️  EDIT: Replace 5014 in URL with productId from your cart items
+# ✏️  EDIT: quantity = new quantity value
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+PUT {{baseUrl}}/cart/10014
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "quantity": 5
+}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "message": "Cart quantity updated successfully",
+#   "data": {
+#     "cartId": 1,
+#     "ItemId": 5014,
+#     "comId": 15,
+#     "quantity": 3,
+#     "isDeleted": false
+#   }
+# }
+#
+# ❌ ERROR (400) — item not in cart:
+# { "success": false, "message": "Cart item not found" }
+
+###
+
+### 5.4 Remove from Cart (Single Item)
+# ✏️  EDIT: Replace 5014 in URL with productId from your cart items
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+DELETE {{baseUrl}}/cart/10014
+Authorization: Bearer {{token}}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "message": "Item removed from cart successfully"
+# }
+
+###
+
+### 5.5 Delete All Cart (Clear)
+# ✏️  ENSURE: @token is set
+# No body needed. Removes ALL items from cart.
+# ─────────────────────────────────────────────
+# ─────────────────────────────────────────────
+DELETE {{baseUrl}}/cart/clear/all
+Authorization: Bearer {{token}}
+
+###
+
+### ════════════════════════════════════════════
+### 6. ORDERS
+### ════════════════════════════════════════════
+
+@orderId = BM0016
+
+### 6.1 Create Order
+# ✏️  ENSURE: @token is set
+# ✏️  EDIT: Change total_amount and items to match your cart/needs
+# ─────────────────────────────────────────────
+POST {{baseUrl}}/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "payment_mode": "COD",
+  "total_amount": 1500,
+  "items": [
+    {
+      "productId": 10014,
+      "qnty": 2,
+      "rate": 750,
+      "net_amount": 1500
+    }
+  ]
+}
+
+# ✅ EXPECTED RESPONSE (201 Created):
+# Copy the order_id from response into @orderId above
+
+
+### 6.2 Get Order Details
+# ✏️  ENSURE: @token and @orderId are set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/orders/{{orderId}}
+Authorization: Bearer {{token}}
+### 6.2 Get Order Details
+# ✏️  ENSURE: @token and @orderId are set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/orders
+Authorization: Bearer {{token}}
+
+
+### 6.3 Track Order (Status History)
+# ✏️  ENSURE: @token and @orderId are set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/orders/{{orderId}}/track
+Authorization: Bearer {{token}}
+
+
+### 6.4 Update Order Status
+# ✏️  ENSURE: @token and @orderId are set
+# ✏️  EDIT: Valid statuses: "PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"
+# ─────────────────────────────────────────────
+PATCH {{baseUrl}}/orders/{{orderId}}/status
+Content-Type: application/json
+
+{
+  "status": "CONFIRMED",
+  "updated_by": 1,
+  "number_of_items": 2,
+  "total_amount": 1500,
+  "tax": 180,
+  "payment_method": "COD",
+  "delivery_date": "2026-03-01T10:00:00.000Z"
+}
+
+
+### 6.5 Cancel Order
+# ✏️  ENSURE: @token and @orderId are set
+# ─────────────────────────────────────────────
+PATCH {{baseUrl}}/orders/{{orderId}}/cancel
+Content-Type: application/json
+ 
+
+{
+  "cancel_reason": "Changed my mind",
+  "cancelled_by_type": "USER",
+  "updated_by": 1
+}
+
+
+### ════════════════════════════════════════════
+### 7. ORDER RETURNS
+### ════════════════════════════════════════════
+
+@returnId = 2
+
+### 7.1 Create Return Request
+# EXPECTED: data contains productName, productImage, image
+# ✏️  ENSURE: @token and @orderId are set
+# ─────────────────────────────────────────────
+POST {{baseUrl}}/order-returns
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "orderId": "{{orderId}}",
+  "productId": 10015,
+  "comId": 15,
+  "returnReason": "Product damaged during shipping",
+  "pickupDate": "2026-03-01",
+  "refundAmount": 750
+}
+
+
+### 7.2 Get All Return Requests
+# EXPECTED: each row contains returnId, productName, productImage, image
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/order-returns
+Authorization: Bearer {{token}}
+
+
+### 7.3 Get Return Request by ID
+# EXPECTED: data contains returnId, productName, productImage, image
+# ✏️  ENSURE: @token and @returnId are set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/order-returns/{{returnId}}
+Authorization: Bearer {{token}}
+
+
+### 7.4 Update Return Status (Admin)
+# EXPECTED: response data contains productName, productImage, image
+# ✏️  ENSURE: @token and @returnId are set
+# ✏️  EDIT: Valid statuses: "APPROVED", "REJECTED"
+# ─────────────────────────────────────────────
+PATCH {{baseUrl}}/order-returns/{{returnId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "REJECTED"
+}
+
+### 7.5 Cancel Return Request (User)
+# ENSURE: @token and @returnId are set
+# EXPECTED: status becomes "CANCELLED" and data has productName, productImage, image
+PATCH {{baseUrl}}/order-returns/{{returnId}}/cancel
+Authorization: Bearer {{token}}
+
+### ════════════════════════════════════════════
+### 8. WALLET (USER)
+### ════════════════════════════════════════════
+
+### 8.1 Get Balance
+GET {{baseUrl}}/wallet/balance
+Authorization: Bearer {{token}}
+
+### 8.2 Get History
+GET {{baseUrl}}/wallet/history
+Authorization: Bearer {{token}}
+
+### 8.3 Get Wallet Config
+GET {{baseUrl}}/wallet/config
+Authorization: Bearer {{token}}
+
+### 8.4 Validate Redemption
+POST {{baseUrl}}/wallet/validate-redeem
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "cartTotal": 1500
+}
+
+
+
+### ════════════════════════════════════════════
+### 9. COIN ADMIN
+### ════════════════════════════════════════════
+
+### 9.1 Set/Update Config
+PUT {{baseUrl}}/admin/wallet/config
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "minEligibleAmount": 100,
+  "maxEligibleAmount": 1000,
+  "rewardPercentMin": 5,
+  "rewardPercentMax": 8,
+  "maxCoinsPerOrder": 50,
+  "redeemPercentLimit": 10,
+  "returnPeriodDays": 7
+}
+
+### 9.2 Get Config
+GET {{baseUrl}}/admin/wallet/config
+Authorization: Bearer {{token}}
+
+### 9.3 Get Analytics
+GET {{baseUrl}}/admin/wallet/analytics
+Authorization: Bearer {{token}}
+
+### 9.4 Manual Trigger Activation
+POST {{baseUrl}}/admin/wallet/trigger-activation
+Authorization: Bearer {{token}}
+
+
+### ════════════════════════════════════════════
+### 10. COUPON CODES
+### ════════════════════════════════════════════
+
+@couponId = 1
+
+### 10.1 Create Coupon
+# ✏️  EDIT: Fill coupon details as needed
+# Auth NOT required for creation
+# ─────────────────────────────────────────────
+POST {{baseUrl}}/coupon-codes
+Content-Type: application/json
+
+{
+  "name": "NEWUSER10",
+  "description": "10% discount for new users",
+  "termsConditions": "Valid once per user",
+  "validCategory": "Electronics",
+  "validBrand": "Samsung",
+  "validEdition": "2025",
+  "validItem": "Mobile",
+  "validPrice": 500,
+  "validDate": "2026-12-31",
+  "issuedQnty": 100,
+  "userQnty": 1
+}
+
+# ✅ EXPECTED RESPONSE (201 Created):
+# {
+#   "success": true,
+#   "message": "Coupon created successfully",
+#   "data": {
+#     "id": 1,
+#     "name": "NEWUSER10",
+#     "description": "10% discount for new users",
+#     "validPrice": "500",
+#     ...
+#   }
+# }
+#
+# ❌ ERROR (400) — name missing:
+# { "success": false, "message": "coupon name required" }
+
+###
+
+### 10.2 Get All Coupons
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/coupon-codes
+Authorization: Bearer {{token}}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "count": 1,
+#   "data": [
+#     { "id": 1, "name": "NEWUSER10", "description": "...", ... }
+#   ]
+# }
+
+###
+
+### 10.3 Get Coupon by ID
+# ✏️  EDIT: Change @couponId to target coupon id
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/coupon-codes/{{couponId}}
+Authorization: Bearer {{token}}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# { "success": true, "data": { "id": 1, "name": "NEWUSER10", ... } }
+#
+# ❌ ERROR (404) — not found:
+# { "success": false, "message": "coupon not found" }
+
+###
+
+### 10.4 Search Coupon by Name
+# ✏️  EDIT: Change q= to search term
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+GET {{baseUrl}}/coupon-codes/search?q=NEW
+Authorization: Bearer {{token}}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "count": 1,
+#   "searchTerm": "NEW",
+#   "data": [ { "id": 1, "name": "NEWUSER10", ... } ]
+# }
+#
+# ❌ ERROR (400) — no search term:
+# { "success": false, "message": "Search term is required. Please provide 'q' query parameter." }
+
+###
+
+### 10.5 Update Coupon
+# ✏️  EDIT: Change @couponId and update fields as needed
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+PUT {{baseUrl}}/coupon-codes/{{couponId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "description": "Updated description",
+  "validPrice": 1000,
+  "issuedQnty": 200
+}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# {
+#   "success": true,
+#   "message": "Coupon updated successfully",
+#   "data": { "id": 1, "description": "Updated description", ... }
+# }
+
+###
+
+### 10.6 Delete Coupon
+# ✏️  EDIT: Change @couponId to target coupon id
+# ✏️  ENSURE: @token is set
+# ─────────────────────────────────────────────
+DELETE {{baseUrl}}/coupon-codes/{{couponId}}
+Authorization: Bearer {{token}}
+
+# ✅ EXPECTED RESPONSE (200 OK):
+# { "success": true, "message": "Coupon deleted successfully" }
+#
+# ❌ ERROR (404) — not found:
+# { "success": false, "message": "coupon not found" }
+
+
+### ════════════════════════════════════════════
+### 11. NOTIFICATIONS
+### ════════════════════════════════════════════
+
+### 11.1 Register Device Token (Firebase Push)
+POST {{baseUrl}}/notifications/register-device
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "token": "fcm_device_token_here",
+  "platform": "android"
+}
+
+### 11.2 Send Push Notification (Admin)
+POST {{baseUrl}}/notifications/send
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Welcome offer!",
+  "message": "Use code NEW50 to get 50% off on your first order."
+}
+
+
+### ════════════════════════════════════════════
+### 12. FAQ
+### ════════════════════════════════════════════
+
+### 12.1 Get All FAQs
+GET {{baseUrl}}/faq
+
+### 12.2 Get FAQ Categories
+GET {{baseUrl}}/faq/categories
+
+
+### ════════════════════════════════════════════
+### 13. POLICIES
+### ════════════════════════════════════════════
+
+### 13.1 Terms & Conditions
+GET {{baseUrl}}/policies/terms
+
+### 13.2 Privacy Policy
+GET {{baseUrl}}/policies/privacy
+
+### 13.3 Return & Refund Policy
+GET {{baseUrl}}/policies/returns
+
+### 13.4 Shipping Policy
+GET {{baseUrl}}/policies/shipping
+
+
+### ════════════════════════════════════════════
+### 14. CONTACT
+### ════════════════════════════════════════════
+
+### 14.1 Get Contact Info
+GET {{baseUrl}}/contact/info
+
+### 14.2 Submit Enquiry
+POST {{baseUrl}}/contact/enquiry
+Content-Type: application/json
+
+{
+  "fullName": "John Doe",
+  "email": "johnson@example.com",
+  "phone": "9876543210",
+  "subject": "Bulk Order Enquiry",
+  "message": "I want to order 100 items for my retail shop. Can you provide a special discount?"
+}
+
+
